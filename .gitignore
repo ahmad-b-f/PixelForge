@@ -1,0 +1,50 @@
+# Local context and secrets
+.env
+.env.*
+!.env.example
+/masterprompt.md
+/**/masterprompt.md
+/.private/
+secrets/
+credentials.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+/PixelForge_Starter.zip
+
+# Runtime state and backups
+/backend/data/
+backups/
+*.bin
+*.idx
+*.log
+*.bak
+
+# Generated files
+/backend/build/
+/build/
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+*.o
+*.obj
+*.exe
+*.pdb
+**/node_modules/
+**/coverage/
+**/test-results/
+__pycache__/
+
+# Local tooling
+.vs/
+.idea/
+.vscode/
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
