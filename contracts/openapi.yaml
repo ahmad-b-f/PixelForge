@@ -1,0 +1,1156 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: PixelForge API
+  version: 1.0.0
+  description: >
+    Collaborative raster editor HTTP contract for PixelForge (ITU Lahore BSCS DSA final project).
+    Service routes are versioned under /api/v1 except the two exact unprefixed admin configuration
+    routes (GET /admin/config and PUT /admin/config). Live project events and transient presence
+    use WebSockets at /api/v1/ws (see contracts/websocket.md).
+servers:
+  - url: http://localhost:8081
+    description: Local C++17 service target
+  - url: https://{apiHost}
+    description: Production API host
+    variables:
+      apiHost:
+        default: api.pixelforge.example
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: OpaqueToken
+      description: Expiring session token returned by POST /api/v1/auth/login. Never send tokens in URLs or logs.
+  parameters:
+    ProjectId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    LayerId:
+      name: layerId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    ExportJobId:
+      name: jobId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+  responses:
+    BadRequest:
+      description: Malformed request syntax, invalid JSON or unrecognized mutation field.
+      content:
+        application/json:
+          schema:
+            $ref: ./schemas/envelope.schema.json#/$defs/ErrorResponse
+    Unauthorized:
+      description: Missing, invalid or expired bearer session token.
+      content:
+        application/json:
+          schema:
+            $ref: ./schemas/envelope.schema.json#/$defs/ErrorResponse
+    Forbidden:
+      description: Authenticated account lacks permission for this resource or action.
+      content:
+        application/json:
+          schema:
+            $ref: ./schemas/envelope.schema.json#/$defs/ErrorResponse
+          example:
+            success: false
+            data: null
+            error:
+              code: FORBIDDEN
+              message: Your role on this project does not permit editing.
+    NotFound:
+      description: Resource does not exist or is not visible to the caller.
+      content:
+        application/json:
+          schema:
+            $ref: ./schemas/envelope.schema.json#/$defs/ErrorResponse
+    Conflict:
+      description: Stale baseRevision, duplicate username, or reused operationId with a changed body.
+      content:
+        application/json:
+          schema:
+            $ref: ./schemas/envelope.schema.json#/$defs/ErrorResponse
+          example:
+            success: false
+            data: null
+            error:
+              code: REVISION_CONFLICT
+              message: Refresh the project before reapplying this edit.
+              currentRevision: 13
+    PayloadTooLarge:
+      description: Request body or upload exceeds configured maxUploadBytes (default 10485760 bytes).
+      content:
+        application/json:
+          schema:
+            $ref: ./schemas/envelope.schema.json#/$defs/ErrorResponse
+    UnprocessableEntity:
+      description: Syntactically valid payload violates domain rules or parameter bounds.
+      content:
+        application/json:
+          schema:
+            $ref: ./schemas/envelope.schema.json#/$defs/ErrorResponse
+    ApplicationLocked:
+      description: Administrator has enabled global read-only lock mode.
+      content:
+        application/json:
+          schema:
+            $ref: ./schemas/envelope.schema.json#/$defs/ErrorResponse
+    QuotaExceeded:
+      description: Account reached rolling mutation or export queue limit.
+      headers:
+        Retry-After:
+          description: Seconds until another operation slot becomes available.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: ./schemas/envelope.schema.json#/$defs/ErrorResponse
+    QueueSaturated:
+      description: Bounded mutation queue is temporarily full; retry safely with the same operationId.
+      headers:
+        Retry-After:
+          description: Suggested backoff delay in seconds.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: ./schemas/envelope.schema.json#/$defs/ErrorResponse
+paths:
+  /api/v1/health:
+    get:
+      summary: Minimal availability check
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: Service is reachable. Returns no internal paths or credentials.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/HealthResponse
+  /api/v1/auth/register:
+    post:
+      summary: Register a new non-admin account
+      operationId: registerUser
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/user.schema.json#/$defs/RegisterRequest
+      responses:
+        "201":
+          description: Account created with role user.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/UserResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/auth/login:
+    post:
+      summary: Authenticate and issue an expiring session token
+      operationId: loginUser
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/user.schema.json#/$defs/LoginRequest
+      responses:
+        "200":
+          description: Session token and safe user summary.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/LoginResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/auth/logout:
+    post:
+      summary: Invalidate the current session token
+      operationId: logoutUser
+      responses:
+        "200":
+          description: Session revoked.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/LogoutResponse
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/auth/me:
+    get:
+      summary: Return the authenticated user profile and role
+      operationId: getCurrentUser
+      responses:
+        "200":
+          description: Current user summary.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/UserResponse
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/projects:
+    get:
+      summary: List projects accessible to the authenticated account
+      operationId: listProjects
+      parameters:
+        - name: scope
+          in: query
+          schema:
+            type: string
+            enum: [all, owned, shared]
+            default: all
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [title, updatedAt]
+            default: updatedAt
+        - name: sortDir
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        "200":
+          description: Authorized project list sorted with student MergeSort.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/ProjectListResponse
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Create a new private project
+      operationId: createProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/project.schema.json#/$defs/CreateProjectRequest
+      responses:
+        "201":
+          description: Project created with initial drawable layer.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/ProjectResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "429":
+          $ref: "#/components/responses/QuotaExceeded"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/projects/search:
+    get:
+      summary: Scoped project title search and sort
+      operationId: searchProjects
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+        - name: scope
+          in: query
+          schema:
+            type: string
+            enum: [all, owned, shared]
+            default: all
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [title, updatedAt]
+            default: title
+        - name: sortDir
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+      responses:
+        "200":
+          description: Matching accessible projects only; private projects of other accounts are excluded.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/ProjectListResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/projects/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      summary: Read project metadata
+      operationId: getProject
+      responses:
+        "200":
+          description: Project metadata.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/ProjectResponse
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Rename a project (owner only)
+      operationId: updateProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/project.schema.json#/$defs/UpdateProjectRequest
+      responses:
+        "200":
+          description: Project updated.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/ProjectResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+    delete:
+      summary: Delete a project (owner only)
+      operationId: deleteProject
+      responses:
+        "204":
+          description: Project deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/projects/{id}/assets:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      summary: Validate and upload a PNG or JPEG asset into a new layer
+      description: Accepts multipart/form-data containing an image/png or image/jpeg file bounded by maxUploadBytes (default 10485760 bytes) and decoded pixel budget.
+      operationId: uploadProjectAsset
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PNG or JPEG image bytes (magic-byte validated before decode).
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+              additionalProperties: false
+            encoding:
+              file:
+                contentType: image/png, image/jpeg
+      responses:
+        "201":
+          description: Asset validated, persisted and attached as a new layer.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/AssetUploadResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "429":
+          $ref: "#/components/responses/QuotaExceeded"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/projects/{id}/canvas:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      summary: Download composited project canvas or authorized layer image
+      operationId: getProjectCanvas
+      parameters:
+        - name: layerId
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+        - name: revision
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: Authorized RGBA PNG image stream.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/projects/{id}/operations:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      summary: Apply a revision-checked drawing, adjustment, transform or region operation
+      operationId: applyOperation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/operation.schema.json#/$defs/OperationRequest
+            example:
+              operationId: op_105
+              projectId: project_001
+              layerId: layer_002
+              baseRevision: 12
+              type: brightness
+              parameters:
+                value: 25
+      responses:
+        "200":
+          description: Operation committed (or matching retry deduplicated) and durable.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/OperationSuccessResponse
+              example:
+                success: true
+                data:
+                  operationId: op_105
+                  projectId: project_001
+                  revision: 13
+                  status: applied
+                error: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "429":
+          $ref: "#/components/responses/QuotaExceeded"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/projects/{id}/selection:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      summary: Compute bounded connected-region selection mask from a seed pixel
+      operationId: computeSelection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/operation.schema.json#/$defs/SelectionRequest
+      responses:
+        "200":
+          description: Selection mask and pixel count computed via student BFS or DFS.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/SelectionResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /api/v1/projects/{id}/undo:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      summary: Submit a revision-aware undo action
+      operationId: undoOperation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/operation.schema.json#/$defs/UndoRedoRequest
+      responses:
+        "200":
+          description: Undo applied as a new revision.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/OperationSuccessResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "429":
+          $ref: "#/components/responses/QuotaExceeded"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/projects/{id}/redo:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      summary: Submit a revision-aware redo action
+      operationId: redoOperation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/operation.schema.json#/$defs/UndoRedoRequest
+      responses:
+        "200":
+          description: Redo applied as a new revision.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/OperationSuccessResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "429":
+          $ref: "#/components/responses/QuotaExceeded"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/projects/{id}/layers:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      summary: List project layers and groups in panel order
+      operationId: listLayers
+      responses:
+        "200":
+          description: Layer hierarchy snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/LayerListResponse
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      summary: Create a raster layer or group
+      operationId: createLayer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/layer.schema.json#/$defs/CreateLayerRequest
+      responses:
+        "201":
+          description: Layer or group created.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/LayerResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "429":
+          $ref: "#/components/responses/QuotaExceeded"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/projects/{id}/layers/{layerId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/LayerId"
+    patch:
+      summary: Update layer properties (rename, reparent, visibility, lock, opacity)
+      operationId: updateLayer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/layer.schema.json#/$defs/UpdateLayerRequest
+      responses:
+        "200":
+          description: Updated layer record.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/LayerResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+    delete:
+      summary: Delete a layer or group (preserves final drawable layer invariant)
+      operationId: deleteLayer
+      responses:
+        "204":
+          description: Layer deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/projects/{id}/layers/reorder:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      summary: Reorder sibling layers inside a parent or root
+      operationId: reorderLayers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/layer.schema.json#/$defs/ReorderLayersRequest
+      responses:
+        "200":
+          description: Reordered layer list committed.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/LayerListResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/projects/{id}/layers/merge:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      summary: Merge source layer down into target layer using normal source-over compositing
+      operationId: mergeLayers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/layer.schema.json#/$defs/MergeLayersRequest
+      responses:
+        "200":
+          description: Merge committed as a new revision.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/OperationSuccessResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/projects/{id}/history:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      summary: Fetch paginated committed operation timeline
+      operationId: getProjectHistory
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      responses:
+        "200":
+          description: Paginated history timeline.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/HistoryResponse
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/projects/{id}/versions:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      summary: Browse named snapshots by timestamp range or nearest time
+      operationId: listVersions
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: at
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Ordered snapshots indexed with student SkipList.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/VersionListResponse
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      summary: Create a named Huffman-compressed snapshot
+      operationId: createVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/version.schema.json#/$defs/CreateVersionRequest
+      responses:
+        "201":
+          description: Snapshot persisted.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/VersionResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "429":
+          $ref: "#/components/responses/QuotaExceeded"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/projects/{id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      summary: Restore a named snapshot as a new revision (owner only)
+      operationId: restoreVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/version.schema.json#/$defs/RestoreVersionRequest
+      responses:
+        "200":
+          description: Snapshot restored as a new revision without deleting later history.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/OperationSuccessResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/projects/{id}/share:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      summary: Grant, update or revoke collaborator membership (owner only)
+      operationId: shareProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/project.schema.json#/$defs/ShareProjectRequest
+      responses:
+        "200":
+          description: Updated collaborator list. Revoked accounts are immediately unsubscribed from WebSocket updates.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/CollaboratorListResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "423":
+          $ref: "#/components/responses/ApplicationLocked"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/projects/{id}/collaborators:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      summary: List authorized participants for a project
+      operationId: listCollaborators
+      responses:
+        "200":
+          description: Owner and collaborators.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/CollaboratorListResponse
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/projects/{id}/changes:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      summary: One-time catch-up of committed events after a revision
+      operationId: getProjectChanges
+      parameters:
+        - name: after
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: Ordered events after the specified revision, or snapshotRequired=true when history is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/ChangesCatchupResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/projects/{id}/export:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      summary: Enqueue a prioritized composite export job on the current immutable revision
+      operationId: createExportJob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/version.schema.json#/$defs/CreateExportRequest
+      responses:
+        "202":
+          description: Export job queued in the student MinHeap.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/ExportJobResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "429":
+          $ref: "#/components/responses/QuotaExceeded"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/exports/{jobId}:
+    parameters:
+      - $ref: "#/components/parameters/ExportJobId"
+    get:
+      summary: Read export job status or download completed binary image
+      description: Uses HTTP Accept content negotiation. Request application/json for status metadata or image/png / image/jpeg to download the finished output.
+      operationId: getExportJob
+      responses:
+        "200":
+          description: Job status JSON or authorized binary image payload.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/ExportJobResponse
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /admin/config:
+    get:
+      summary: Read live server configuration (admin only, exact unprefixed exception)
+      operationId: getAdminConfig
+      responses:
+        "200":
+          description: All eleven validated settings and configRevision.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/AdminConfigResponse
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      summary: Atomically replace live server configuration (admin only, exact unprefixed exception)
+      description: Remains available while locked=true so an administrator can unlock the service. Rejects invalid batches atomically without mutating prior settings.
+      operationId: updateAdminConfig
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas/config.schema.json#/$defs/AdminConfigUpdateRequest
+      responses:
+        "200":
+          description: Updated configuration persisted and applied to subsequent requests.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/AdminConfigResponse
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "503":
+          $ref: "#/components/responses/QueueSaturated"
+  /api/v1/admin/users:
+    get:
+      summary: List accounts with usage counters (admin only)
+      operationId: listAdminUsers
+      responses:
+        "200":
+          description: Authorized admin account listing.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/AdminUsersResponse
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/admin/metrics:
+    get:
+      summary: Read live queue, session and lock metrics (admin only)
+      operationId: getAdminMetrics
+      responses:
+        "200":
+          description: Current runtime metrics.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas/envelope.schema.json#/$defs/AdminMetricsResponse
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"

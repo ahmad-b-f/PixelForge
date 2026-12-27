@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pixelforge.local/contracts/schemas/websocket.schema.json",
+  "title": "PixelForge WebSocket Protocol v1.0 Message Schemas",
+  "oneOf": [
+    { "$ref": "#/$defs/ClientMessage" },
+    { "$ref": "#/$defs/ServerMessage" }
+  ],
+  "$defs": {
+    "AuthMessage": {
+      "type": "object",
+      "required": ["type", "token"],
+      "properties": {
+        "type": { "const": "auth" },
+        "token": { "type": "string", "minLength": 16, "maxLength": 512 },
+        "protocolVersion": { "type": "string", "const": "1.0" }
+      },
+      "additionalProperties": false
+    },
+    "SubscribeMessage": {
+      "type": "object",
+      "required": ["type", "projectId", "afterRevision"],
+      "properties": {
+        "type": { "const": "subscribe" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "afterRevision": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "UnsubscribeMessage": {
+      "type": "object",
+      "required": ["type", "projectId"],
+      "properties": {
+        "type": { "const": "unsubscribe" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 64 }
+      },
+      "additionalProperties": false
+    },
+    "PingMessage": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "ping" },
+        "sentAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "PresenceCursorMessage": {
+      "type": "object",
+      "required": ["type", "projectId", "x", "y"],
+      "properties": {
+        "type": { "const": "presence.cursor" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "ClientMessage": {
+      "oneOf": [
+        { "$ref": "#/$defs/AuthMessage" },
+        { "$ref": "#/$defs/SubscribeMessage" },
+        { "$ref": "#/$defs/UnsubscribeMessage" },
+        { "$ref": "#/$defs/PingMessage" },
+        { "$ref": "#/$defs/PresenceCursorMessage" }
+      ]
+    },
+    "AuthOkEvent": {
+      "type": "object",
+      "required": ["type", "userId", "protocolVersion", "expiresAt"],
+      "properties": {
+        "type": { "const": "auth.ok" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "protocolVersion": { "type": "string", "const": "1.0" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "ReadyEvent": {
+      "type": "object",
+      "required": ["type", "projectId", "currentRevision", "participants"],
+      "properties": {
+        "type": { "const": "ready" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "currentRevision": { "type": "integer", "minimum": 0 },
+        "participants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "OperationCommittedEvent": {
+      "type": "object",
+      "required": ["type", "projectId", "operationId", "revision", "actorId", "delta"],
+      "properties": {
+        "type": { "const": "operation.committed" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "operationId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "revision": { "type": "integer", "minimum": 1 },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "delta": { "type": "object" }
+      },
+      "additionalProperties": false
+    },
+    "ResyncRequiredEvent": {
+      "type": "object",
+      "required": ["type", "projectId", "currentRevision", "reason"],
+      "properties": {
+        "type": { "const": "resync.required" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "currentRevision": { "type": "integer", "minimum": 0 },
+        "reason": {
+          "type": "string",
+          "enum": ["history_unavailable", "revision_gap", "slow_consumer"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "PresenceJoinedEvent": {
+      "type": "object",
+      "required": ["type", "projectId", "userId"],
+      "properties": {
+        "type": { "const": "presence.joined" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64 }
+      },
+      "additionalProperties": false
+    },
+    "PresenceLeftEvent": {
+      "type": "object",
+      "required": ["type", "projectId", "userId"],
+      "properties": {
+        "type": { "const": "presence.left" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64 }
+      },
+      "additionalProperties": false
+    },
+    "PresenceCursorEvent": {
+      "type": "object",
+      "required": ["type", "projectId", "userId", "x", "y"],
+      "properties": {
+        "type": { "const": "presence.cursor" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "LockChangedEvent": {
+      "type": "object",
+      "required": ["type", "locked"],
+      "properties": {
+        "type": { "const": "lock.changed" },
+        "locked": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "AccessRevokedEvent": {
+      "type": "object",
+      "required": ["type", "projectId", "message"],
+      "properties": {
+        "type": { "const": "access.revoked" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 240 }
+      },
+      "additionalProperties": false
+    },
+    "SessionExpiredEvent": {
+      "type": "object",
+      "required": ["type", "message"],
+      "properties": {
+        "type": { "const": "session.expired" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 240 }
+      },
+      "additionalProperties": false
+    },
+    "PongEvent": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "pong" },
+        "serverTime": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "WsErrorEvent": {
+      "type": "object",
+      "required": ["type", "code", "message"],
+      "properties": {
+        "type": { "const": "error" },
+        "code": {
+          "type": "string",
+          "enum": [
+            "AUTH_REQUIRED",
+            "AUTH_FAILED",
+            "AUTH_TIMEOUT",
+            "FORBIDDEN",
+            "BAD_MESSAGE",
+            "MESSAGE_TOO_LARGE",
+            "UNSUPPORTED_VERSION",
+            "SLOW_CONSUMER"
+          ]
+        },
+        "message": { "type": "string", "minLength": 1, "maxLength": 240 }
+      },
+      "additionalProperties": false
+    },
+    "ServerMessage": {
+      "oneOf": [
+        { "$ref": "#/$defs/AuthOkEvent" },
+        { "$ref": "#/$defs/ReadyEvent" },
+        { "$ref": "#/$defs/OperationCommittedEvent" },
+        { "$ref": "#/$defs/ResyncRequiredEvent" },
+        { "$ref": "#/$defs/PresenceJoinedEvent" },
+        { "$ref": "#/$defs/PresenceLeftEvent" },
+        { "$ref": "#/$defs/PresenceCursorEvent" },
+        { "$ref": "#/$defs/LockChangedEvent" },
+        { "$ref": "#/$defs/AccessRevokedEvent" },
+        { "$ref": "#/$defs/SessionExpiredEvent" },
+        { "$ref": "#/$defs/PongEvent" },
+        { "$ref": "#/$defs/WsErrorEvent" }
+      ]
+    }
+  }
+}

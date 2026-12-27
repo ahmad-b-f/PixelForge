@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pixelforge.local/contracts/schemas/session.schema.json",
+  "title": "PixelForge Session Schemas",
+  "$ref": "#/$defs/SessionData",
+  "$defs": {
+    "SessionData": {
+      "type": "object",
+      "description": "Issued session payload returned by POST /api/v1/auth/login.",
+      "required": ["token", "tokenType", "expiresAt", "user"],
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 512,
+          "description": "Opaque expiring bearer token; server stores digest only."
+        },
+        "tokenType": {
+          "type": "string",
+          "const": "Bearer"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "user": {
+          "$ref": "user.schema.json#/$defs/UserSummary"
+        }
+      },
+      "additionalProperties": false
+    },
+    "LogoutData": {
+      "type": "object",
+      "description": "Acknowledgement payload returned by POST /api/v1/auth/logout.",
+      "required": ["loggedOut", "revokedAt"],
+      "properties": {
+        "loggedOut": {
+          "type": "boolean",
+          "const": true
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

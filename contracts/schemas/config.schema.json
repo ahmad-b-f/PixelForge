@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pixelforge.local/contracts/schemas/config.schema.json",
+  "title": "PixelForge Administration Configuration and Health Schemas",
+  "$ref": "#/$defs/AdminConfig",
+  "$defs": {
+    "AdminConfig": {
+      "type": "object",
+      "description": "Validated live server settings containing all eleven configurable controls.",
+      "required": [
+        "configRevision",
+        "maxWidth",
+        "maxHeight",
+        "maxUploadBytes",
+        "maxLayers",
+        "maxProjects",
+        "maxCollaborators",
+        "maxOperations",
+        "windowMinutes",
+        "sessionHours",
+        "maxQueuedExports",
+        "locked",
+        "updatedAt"
+      ],
+      "properties": {
+        "configRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxWidth": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 16384,
+          "default": 4000
+        },
+        "maxHeight": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 16384,
+          "default": 4000
+        },
+        "maxUploadBytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 104857600,
+          "default": 10485760
+        },
+        "maxLayers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 20
+        },
+        "maxProjects": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 25
+        },
+        "maxCollaborators": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 5
+        },
+        "maxOperations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000,
+          "default": 100
+        },
+        "windowMinutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440,
+          "default": 60
+        },
+        "sessionHours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 720,
+          "default": 24
+        },
+        "maxQueuedExports": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 10
+        },
+        "locked": {
+          "type": "boolean",
+          "default": false
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "AdminConfigUpdateRequest": {
+      "type": "object",
+      "description": "Atomic update payload for PUT /admin/config. All eleven writable controls are required.",
+      "required": [
+        "maxWidth",
+        "maxHeight",
+        "maxUploadBytes",
+        "maxLayers",
+        "maxProjects",
+        "maxCollaborators",
+        "maxOperations",
+        "windowMinutes",
+        "sessionHours",
+        "maxQueuedExports",
+        "locked"
+      ],
+      "properties": {
+        "maxWidth": { "type": "integer", "minimum": 64, "maximum": 16384 },
+        "maxHeight": { "type": "integer", "minimum": 64, "maximum": 16384 },
+        "maxUploadBytes": { "type": "integer", "minimum": 1024, "maximum": 104857600 },
+        "maxLayers": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "maxProjects": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "maxCollaborators": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "maxOperations": { "type": "integer", "minimum": 1, "maximum": 100000 },
+        "windowMinutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+        "sessionHours": { "type": "integer", "minimum": 1, "maximum": 720 },
+        "maxQueuedExports": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "locked": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "AdminMetrics": {
+      "type": "object",
+      "required": [
+        "activeUsers",
+        "activeSessions",
+        "openWebSockets",
+        "mutationQueueDepth",
+        "mutationQueueCapacity",
+        "queuedExports",
+        "locked",
+        "uptimeSeconds",
+        "collectedAt"
+      ],
+      "properties": {
+        "activeUsers": { "type": "integer", "minimum": 0 },
+        "activeSessions": { "type": "integer", "minimum": 0 },
+        "openWebSockets": { "type": "integer", "minimum": 0 },
+        "mutationQueueDepth": { "type": "integer", "minimum": 0 },
+        "mutationQueueCapacity": { "type": "integer", "minimum": 1 },
+        "queuedExports": { "type": "integer", "minimum": 0 },
+        "locked": { "type": "boolean" },
+        "uptimeSeconds": { "type": "integer", "minimum": 0 },
+        "collectedAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "HealthData": {
+      "type": "object",
+      "description": "Minimal public availability report containing no internal paths or credentials.",
+      "required": ["status", "locked", "timestamp"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "ok"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

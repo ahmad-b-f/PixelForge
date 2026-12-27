@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pixelforge.local/contracts/schemas/envelope.schema.json",
+  "title": "PixelForge HTTP Envelope Schemas",
+  "$defs": {
+    "ErrorCode": {
+      "type": "string",
+      "enum": [
+        "BAD_REQUEST",
+        "UNAUTHORIZED",
+        "SESSION_EXPIRED",
+        "FORBIDDEN",
+        "ACCESS_REVOKED",
+        "NOT_FOUND",
+        "CONFLICT",
+        "REVISION_CONFLICT",
+        "OPERATION_ID_CONFLICT",
+        "PAYLOAD_TOO_LARGE",
+        "UNPROCESSABLE_ENTITY",
+        "APPLICATION_LOCKED",
+        "QUOTA_EXCEEDED",
+        "QUEUE_SATURATED",
+        "INTERNAL_ERROR"
+      ]
+    },
+    "ErrorDetail": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "$ref": "#/$defs/ErrorCode" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "currentRevision": { "type": "integer", "minimum": 0 },
+        "retryAfterSeconds": { "type": "integer", "minimum": 1 },
+        "remainingOperations": { "type": "integer", "minimum": 0 },
+        "quotaResetAt": { "type": "string", "format": "date-time" },
+        "fieldErrors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["field", "reason"],
+            "properties": {
+              "field": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 240 }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ErrorResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": false },
+        "data": { "type": "null" },
+        "error": { "$ref": "#/$defs/ErrorDetail" }
+      },
+      "additionalProperties": false
+    },
+    "UserResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "user.schema.json#/$defs/UserSummary" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "LoginResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "session.schema.json#/$defs/SessionData" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "LogoutResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "session.schema.json#/$defs/LogoutData" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "ProjectResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "project.schema.json#/$defs/Project" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "ProjectListResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "project.schema.json#/$defs/ProjectListData" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "CollaboratorListResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "project.schema.json#/$defs/CollaboratorListData" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "AssetUploadResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "project.schema.json#/$defs/AssetUploadData" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "LayerResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "layer.schema.json#/$defs/Layer" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "LayerListResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "layer.schema.json#/$defs/LayerListData" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "OperationSuccessResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "operation.schema.json#/$defs/OperationSuccessData" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "SelectionResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "operation.schema.json#/$defs/SelectionResult" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "HistoryResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "version.schema.json#/$defs/HistoryPageData" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "VersionResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "version.schema.json#/$defs/VersionSnapshot" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "VersionListResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "version.schema.json#/$defs/VersionListData" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "ChangesCatchupResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "version.schema.json#/$defs/ChangesCatchupData" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "ExportJobResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "version.schema.json#/$defs/ExportJob" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "AdminConfigResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "config.schema.json#/$defs/AdminConfig" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "AdminUsersResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": {
+          "type": "object",
+          "required": ["users", "total"],
+          "properties": {
+            "users": {
+              "type": "array",
+              "items": { "$ref": "user.schema.json#/$defs/AdminUserSummary" }
+            },
+            "total": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "AdminMetricsResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "config.schema.json#/$defs/AdminMetrics" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    },
+    "HealthResponse": {
+      "type": "object",
+      "required": ["success", "data", "error"],
+      "properties": {
+        "success": { "const": true },
+        "data": { "$ref": "config.schema.json#/$defs/HealthData" },
+        "error": { "type": "null" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,289 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pixelforge.local/contracts/schemas/version.schema.json",
+  "title": "PixelForge Version, History and Export Schemas",
+  "$ref": "#/$defs/VersionSnapshot",
+  "$defs": {
+    "VersionSnapshot": {
+      "type": "object",
+      "description": "Named snapshot metadata backed by Huffman-compressed archive data.",
+      "required": [
+        "versionId",
+        "projectId",
+        "revision",
+        "label",
+        "authorId",
+        "createdAt",
+        "originalBytes",
+        "compressedBytes"
+      ],
+      "properties": {
+        "versionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "originalBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "compressedBytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "VersionListData": {
+      "type": "object",
+      "required": ["projectId", "versions"],
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VersionSnapshot"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "CreateVersionRequest": {
+      "type": "object",
+      "required": ["label"],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "baseRevision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "RestoreVersionRequest": {
+      "type": "object",
+      "required": ["operationId", "versionId", "baseRevision"],
+      "properties": {
+        "operationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "versionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "baseRevision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "Pagination": {
+      "type": "object",
+      "required": ["limit", "nextCursor", "hasMore"],
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "nextCursor": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "hasMore": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "HistoryPageData": {
+      "type": "object",
+      "required": ["projectId", "currentRevision", "entries", "pagination"],
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "currentRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "operation.schema.json#/$defs/OperationHistoryEntry"
+          }
+        },
+        "pagination": {
+          "$ref": "#/$defs/Pagination"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ChangesCatchupData": {
+      "type": "object",
+      "required": ["projectId", "afterRevision", "currentRevision", "events", "snapshotRequired"],
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "afterRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "currentRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "websocket.schema.json#/$defs/OperationCommittedEvent"
+          }
+        },
+        "snapshotRequired": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "CreateExportRequest": {
+      "type": "object",
+      "required": ["format", "quality", "matte", "priority"],
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": ["png", "jpeg"]
+        },
+        "quality": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "matte": {
+          "type": ["string", "null"],
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Lower integer runs sooner inside the export MinHeap; ties preserve submission order."
+        }
+      },
+      "additionalProperties": false
+    },
+    "ExportJob": {
+      "type": "object",
+      "required": [
+        "jobId",
+        "projectId",
+        "revision",
+        "ownerId",
+        "format",
+        "quality",
+        "matte",
+        "priority",
+        "status",
+        "createdAt",
+        "updatedAt",
+        "errorMessage"
+      ],
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "format": {
+          "type": "string",
+          "enum": ["png", "jpeg"]
+        },
+        "quality": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "matte": {
+          "type": ["string", "null"],
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "status": {
+          "type": "string",
+          "enum": ["queued", "processing", "ready", "failed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "errorMessage": {
+          "type": ["string", "null"],
+          "maxLength": 240
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

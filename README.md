@@ -2,11 +2,11 @@
 
 A collaborative raster editor planned for the ITU Lahore BSCS Data Structures and Algorithms final project. The goal is to let two people edit a layered image, recover earlier versions and demonstrate how each student-built data structure affects real editing behavior.
 
-**M01 verified on Windows · 19 December 2026**
+**M01 verified on Windows · 19 December 2026 · M02 provider contracts in progress locally (`p2/m02-contracts`) · 26 December 2026**
 
-Repository configuration, team guidance and foundation checks are available. [Verification record](docs/progress/M01.md) · [Contribution guide](CONTRIBUTING.md) · [Changes](CHANGELOG.md)
+Repository configuration, team guidance and foundation checks are available. [M01 record](docs/progress/M01.md) · [M02 record](docs/progress/M02.md) · [Contracts](contracts/README.md) · [DSA interfaces](docs/architecture/interfaces.md) · [Contribution guide](CONTRIBUTING.md) · [Changes](CHANGELOG.md)
 
-**TA approval is unconfirmed.** There is no runnable frontend, CMake target, API, storage format, deployed service or assessed implementation. M02 awaits confirmed approval and explicit selection.
+**TA approval is unconfirmed.** There is no runnable frontend, CMake target, API, storage format, deployed service or assessed implementation. M02 remains in progress awaiting external schema/OpenAPI CLI checks, P1's `contracts/examples/**` PR and combined verification.
 
 ## Planned editing workflow
 
@@ -106,7 +106,7 @@ Evidence links appear when work starts. Verification applies only to the scope o
 | ID | Module | Lead | State | Evidence | Next action |
 | --- | --- | --- | --- | --- | --- |
 | M01 | Repository foundation and private context | Both | verified | [Checks](docs/progress/M01.md) | Record TA decision |
-| M02 | Shared contracts and test fixtures | Both | pending | — | Confirm approval before defining interfaces |
+| M02 | Shared contracts and test fixtures | Both | in progress | [Contracts](docs/progress/M02.md) | Review P2 contracts, merge P1 examples and cross-validate |
 | M03 | Frontend shell and mock transport | P1 | pending | — | Exercise screen states against M02 fixtures |
 | M04 | C++ service foundation | P2 | pending | — | Build and check health and origin handling |
 | M05 | Binary storage and recovery primitives | P2 | pending | — | Round-trip records and reopen a log |
@@ -146,4 +146,4 @@ The release target is one HTTPS static host and a separate HTTPS/WSS API host wi
 
 Students must write their own assessed implementations using course-permitted primitives. Standard containers, sorting functions and libraries cannot substitute for assessed work. Items 11–15 await course coverage. Both developers must understand all fifteen. License selection remains with the owners.
 
-AI assisted with M01 repository setup, documentation and the repository verification script. No application behavior or assessed algorithms were generated.
+AI assisted with M01 repository setup, documentation and the repository verification script, and with M02 contract schemas, guides and interface documentation drafts. No application behavior or assessed algorithms were generated.

@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pixelforge.local/contracts/schemas/project.schema.json",
+  "title": "PixelForge Project Schemas",
+  "$ref": "#/$defs/Project",
+  "$defs": {
+    "ProjectRole": {
+      "type": "string",
+      "enum": ["owner", "editor", "viewer"]
+    },
+    "Project": {
+      "type": "object",
+      "description": "Authoritative project metadata.",
+      "required": [
+        "projectId",
+        "title",
+        "ownerId",
+        "width",
+        "height",
+        "background",
+        "currentRevision",
+        "visibility",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "background": {
+          "type": "string",
+          "enum": ["white", "transparent"]
+        },
+        "currentRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["private", "shared"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "deleted"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ProjectListData": {
+      "type": "object",
+      "required": ["projects", "total"],
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Project"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "CreateProjectRequest": {
+      "type": "object",
+      "required": ["title", "width", "height", "background"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "background": {
+          "type": "string",
+          "enum": ["white", "transparent"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "UpdateProjectRequest": {
+      "type": "object",
+      "required": ["title"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      },
+      "additionalProperties": false
+    },
+    "Collaborator": {
+      "type": "object",
+      "required": ["userId", "username", "role", "grantedAt"],
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_.-]+$"
+        },
+        "role": {
+          "$ref": "#/$defs/ProjectRole"
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "CollaboratorListData": {
+      "type": "object",
+      "required": ["projectId", "collaborators"],
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "collaborators": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Collaborator"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ShareProjectRequest": {
+      "type": "object",
+      "description": "Owner membership mutation. Supply targetUserId or username. Role must be null on revoke and editor/viewer on grant/update.",
+      "required": ["action", "role"],
+      "properties": {
+        "targetUserId": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "username": {
+          "type": ["string", "null"],
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_.-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["grant", "update", "revoke"]
+        },
+        "role": {
+          "type": ["string", "null"],
+          "enum": ["editor", "viewer", null]
+        }
+      },
+      "additionalProperties": false
+    },
+    "AssetUploadData": {
+      "type": "object",
+      "description": "Validated image upload metadata returned by POST /api/v1/projects/{id}/assets.",
+      "required": ["assetId", "projectId", "mimeType", "bytes", "width", "height", "layerId", "revision"],
+      "properties": {
+        "assetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/png", "image/jpeg"]
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "layerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
