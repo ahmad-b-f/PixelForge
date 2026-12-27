@@ -108,7 +108,7 @@ Evidence links appear when work starts. Verification applies only to the scope o
 | M01 | Repository foundation and private context | Both | verified | [Checks](docs/progress/M01.md) | Record TA decision |
 | M02 | Shared contracts and test fixtures | Both | in progress | [Contracts](docs/progress/M02.md) | Review P2 contracts, merge P1 examples and cross-validate |
 | M03 | Frontend shell and mock transport | P1 | pending | — | Exercise screen states against M02 fixtures |
-| M04 | C++ service foundation | P2 | pending | — | Build and check health and origin handling |
+| M04 | C++ service foundation | P2 | blocked | [Service](docs/progress/M04.md) | Run M04 tests in an unblocked environment and install CMake/Boost |
 | M05 | Binary storage and recovery primitives | P2 | pending | — | Round-trip records and reopen a log |
 | M06 | Ordered request execution | P2 | pending | — | Check FIFO wraparound and saturation |
 | M07 | Accounts, sessions and access checks | P2 | pending | — | Verify expiry, logout and restart |
@@ -146,4 +146,4 @@ The release target is one HTTPS static host and a separate HTTPS/WSS API host wi
 
 Students must write their own assessed implementations using course-permitted primitives. Standard containers, sorting functions and libraries cannot substitute for assessed work. Items 11–15 await course coverage. Both developers must understand all fifteen. License selection remains with the owners.
 
-AI assisted with M01 repository setup, documentation and the repository verification script, and with M02 contract schemas, guides and interface documentation drafts. No application behavior or assessed algorithms were generated.
+AI assisted with M01 repository setup, documentation and verification script, M02 contract schemas and guides, and M04 C++17 service foundation scaffolding. No assessed algorithms were generated.
